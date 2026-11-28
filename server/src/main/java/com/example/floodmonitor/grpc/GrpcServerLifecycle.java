@@ -5,7 +5,6 @@ import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -21,20 +20,24 @@ public class GrpcServerLifecycle implements SmartLifecycle {
 
     private boolean running = false;
 
-    int port;
-    ServerBuilder<?> serverBuilder;
-    List<BindableService> serviceList;
-    Server server;
+    private final int port;
+    private final ServerBuilder<?> serverBuilder;
+    private final List<BindableService> serviceList;
+    private final GlobalGrpcExceptionInterceptor exceptionInterceptor;
 
-    public GrpcServerLifecycle(@Value("${grpc.server.port}") int port,
-                               ServerBuilder<?> serverBuilder, List<BindableService> serviceList) {
+    private Server server;
+
+    public GrpcServerLifecycle(@Value("${grpc.server.port}") int port, ServerBuilder<?> serverBuilder,
+                               List<BindableService> serviceList,  GlobalGrpcExceptionInterceptor exceptionInterceptor) {
         this.port = port;
         this.serverBuilder = serverBuilder;
         this.serviceList = serviceList;
+        this.exceptionInterceptor = exceptionInterceptor;
     }
     @Override
     public void start() {
-        server = serverBuilder.addServices(serviceList.stream().map(BindableService::bindService).toList()).build();
+        server = serverBuilder.addServices(serviceList.stream().map(BindableService::bindService).toList())
+                .intercept(exceptionInterceptor).build();
         try {
             server.start();
         } catch (IOException e) {

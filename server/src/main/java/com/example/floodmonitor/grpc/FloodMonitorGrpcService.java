@@ -1,8 +1,6 @@
 package com.example.floodmonitor.grpc;
 
 import com.example.floodmonitor.exception.InvalidRequestException;
-import com.example.floodmonitor.exception.NoMeasurementForStationException;
-import com.example.floodmonitor.exception.StationNotFoundException;
 import com.example.floodmonitor.grpc.mapper.AlertMapper;
 import com.example.floodmonitor.grpc.mapper.CommonMapper;
 import com.example.floodmonitor.grpc.mapper.MeasurementMapper;
@@ -16,8 +14,6 @@ import com.example.floodmonitor.service.AlertService;
 import com.example.floodmonitor.service.MeasurementPublisher;
 import com.example.floodmonitor.service.MeasurementService;
 import com.example.floodmonitor.service.StationService;
-import io.grpc.Status;
-import io.grpc.StatusRuntimeException;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,8 +46,7 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         String stationId = request.getStationId();
 
         if (stationId.isBlank()) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(new InvalidRequestException("station_id is required")));
-            return;
+            throw new InvalidRequestException("station_id is required");
         }
 
         Instant startTime = request.hasStartTime() ? CommonMapper.toDomain(request.getStartTime()) : null;
@@ -59,24 +54,9 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
 
         int limit = request.hasLimit() ? request.getLimit() : defaultLimit;
 
-        WarningLevel warningLevelFilter;
+        WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
-        try {
-            warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
-        } catch (InvalidRequestException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
-
-        MeasurementsWithTotalCount measurements;
-
-        try {
-            measurements = measurementService.getMeasurements(stationId, startTime, endTime, limit, warningLevelFilter);
-        } catch (StationNotFoundException | InvalidRequestException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
-
+        MeasurementsWithTotalCount measurements = measurementService.getMeasurements(stationId, startTime, endTime, limit, warningLevelFilter);
         List<com.example.floodmonitor.grpc.v1.Measurement> grpcMeasurements = measurements.measurement().stream().map(MeasurementMapper::toProto).toList();
 
         responseObserver.onNext(ListMeasurementsResponse.newBuilder().addAllMeasurements(grpcMeasurements).setTotalCount(measurements.totalCount()).build());
@@ -88,19 +68,10 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         String stationId = request.getStationId();
 
         if (stationId.isBlank()) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(new InvalidRequestException("station_id is required")));
-            return;
+            throw new InvalidRequestException("station_id is required");
         }
 
-        Measurement measurement;
-
-        try {
-            measurement = measurementService.getLatestMeasurement(stationId);
-        } catch (StationNotFoundException | NoMeasurementForStationException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
-
+        Measurement measurement = measurementService.getLatestMeasurement(stationId);
         com.example.floodmonitor.grpc.v1.Measurement grpcMeasurement = MeasurementMapper.toProto(measurement);
 
         responseObserver.onNext(grpcMeasurement);
@@ -114,14 +85,7 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
 
         Boolean isActiveFilter = request.hasIsActive() ? request.getIsActive() : null;
 
-        WarningLevel warningLevelFilter;
-
-        try {
-            warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
-        } catch (InvalidRequestException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
+        WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
         List<StationWithWarningLevel> stations = stationService.getStations(riverFilter, isActiveFilter, warningLevelFilter);
         List<com.example.floodmonitor.grpc.v1.Station> grpcStations = stations.stream().map(StationMapper::toProto).toList();
@@ -135,19 +99,10 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         String stationId = request.getStationId();
 
         if (stationId.isBlank()) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(new InvalidRequestException("station_id is required")));
-            return;
+            throw new InvalidRequestException("station_id is required");
         }
 
-        StationWithWarningLevel station;
-
-        try {
-            station = stationService.getStationById(stationId);
-        } catch (StationNotFoundException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
-
+        StationWithWarningLevel station = stationService.getStationById(stationId);
         com.example.floodmonitor.grpc.v1.Station grpcStation = StationMapper.toProto(station);
 
         responseObserver.onNext(grpcStation);
@@ -159,14 +114,7 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         String riverFilter = request.getRiver();
         riverFilter = riverFilter.isBlank() ? null : request.getRiver();
 
-        WarningLevel warningLevelFilter;
-
-        try {
-            warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
-        } catch (InvalidRequestException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
+        WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
         List<Alert> alerts = alertService.getAlerts(riverFilter, warningLevelFilter);
         List<com.example.floodmonitor.grpc.v1.Alert> grpcAlerts = alerts.stream().map(AlertMapper::toProto).toList();
@@ -180,25 +128,12 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         String stationId = request.getStationId();
 
         if (stationId.isBlank()) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(new InvalidRequestException("station_id is required")));
-            return;
+            throw new InvalidRequestException("station_id is required");
         }
 
-        try {
-            stationService.getStationById(stationId);
-        } catch (StationNotFoundException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
+        stationService.getStationById(stationId);
 
-        WarningLevel warningLevelFilter;
-
-        try {
-            warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
-        } catch (InvalidRequestException e) {
-            responseObserver.onError(getCorrespondingStatusRuntimeException(e));
-            return;
-        }
+        WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
         Consumer<Measurement> listener = measurement -> {
             if (measurement.warningLevel() == warningLevelFilter || warningLevelFilter == null) {
@@ -212,15 +147,5 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
                 (ServerCallStreamObserver<com.example.floodmonitor.grpc.v1.Measurement>) responseObserver;
 
         serverCallResponseObserver.setOnCancelHandler(() -> measurementPublisher.unsubscribe(stationId, listener));
-    }
-
-    private StatusRuntimeException getCorrespondingStatusRuntimeException(RuntimeException e) {
-        if (e instanceof InvalidRequestException) {
-            return Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException();
-        } else if (e instanceof StationNotFoundException
-                || e instanceof NoMeasurementForStationException) {
-            return Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException();
-        }
-        return Status.UNKNOWN.withDescription(e.getMessage()).asRuntimeException();
     }
 }
