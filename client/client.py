@@ -222,6 +222,17 @@ async def run_subscribe(args):
             call.cancel()
 
 
+def error_message(e, args):
+    """Returns a short message for statuses set by the framework, and the server's description otherwise."""
+    if e.code() == grpc.StatusCode.UNAVAILABLE:
+        return f"server not reachable at {args.address}"
+    if e.code() == grpc.StatusCode.DEADLINE_EXCEEDED:
+        return f"no answer within {args.timeout} s"
+    if e.code() == grpc.StatusCode.CANCELLED:
+        return "the server ended the call, for example because it was shut down"
+    return e.details()
+
+
 def main():
     """Parses the arguments, runs the command and turns gRPC errors into one readable line."""
     args = build_parser().parse_args()
@@ -232,7 +243,7 @@ def main():
             run_unary(args)
     # AioRpcError is a subclass of RpcError, so this also covers the async call.
     except grpc.RpcError as e:
-        print(f"gRPC error: {e.code().name}: {e.details()}", file=sys.stderr)
+        print(f"gRPC error: {e.code().name}: {error_message(e, args)}", file=sys.stderr)
         sys.exit(1)
     except KeyboardInterrupt:
         print(file=sys.stderr)

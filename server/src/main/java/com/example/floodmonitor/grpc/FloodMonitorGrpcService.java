@@ -14,6 +14,7 @@ import com.example.floodmonitor.service.AlertService;
 import com.example.floodmonitor.service.MeasurementPublisher;
 import com.example.floodmonitor.service.MeasurementService;
 import com.example.floodmonitor.service.StationService;
+import io.grpc.Context;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +44,7 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
 
     @Override
     public void listMeasurements(ListMeasurementsRequest request, StreamObserver<ListMeasurementsResponse> responseObserver) {
+        if (Context.current().isCancelled()) return;
         String stationId = request.getStationId();
 
         if (stationId.isBlank()) {
@@ -57,6 +59,8 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
         MeasurementsWithTotalCount measurements = measurementService.getMeasurements(stationId, startTime, endTime, limit, warningLevelFilter);
+
+        if (Context.current().isCancelled()) return;
         List<com.example.floodmonitor.grpc.v1.Measurement> grpcMeasurements = measurements.measurement().stream().map(MeasurementMapper::toProto).toList();
 
         responseObserver.onNext(ListMeasurementsResponse.newBuilder().addAllMeasurements(grpcMeasurements).setTotalCount(measurements.totalCount()).build());

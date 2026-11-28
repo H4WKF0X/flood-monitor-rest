@@ -49,6 +49,6 @@ public class GlobalGrpcExceptionInterceptor implements ServerInterceptor {
             return Status.NOT_FOUND.withDescription(e.getMessage());
         }
         logger.error("Unexpected error", e);
-        return Status.INTERNAL.withDescription("Internal Server error");
+        return Status.INTERNAL.withDescription("Internal server error");
     }
 }
