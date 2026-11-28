@@ -139,17 +139,6 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
 
         WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
-        Consumer<Measurement> listener = measurement -> {
-            if (measurement.warningLevel() == warningLevelFilter || warningLevelFilter == null) {
-                responseObserver.onNext(MeasurementMapper.toProto(measurement));
-            }
-        };
-
-        measurementPublisher.subscribe(stationId, listener);
-
-        ServerCallStreamObserver<com.example.floodmonitor.grpc.v1.Measurement> serverCallResponseObserver =
-                (ServerCallStreamObserver<com.example.floodmonitor.grpc.v1.Measurement>) responseObserver;
-
-        serverCallResponseObserver.setOnCancelHandler(() -> measurementPublisher.unsubscribe(stationId, listener));
+        new MeasurementListener(responseObserver, warningLevelFilter, measurementPublisher, stationId).start();
     }
 }
