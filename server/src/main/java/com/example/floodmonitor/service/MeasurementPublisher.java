@@ -6,31 +6,46 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 
 @Service
 public class MeasurementPublisher {
-    private final Map<String, Set<Consumer<Measurement>>> listeners = new ConcurrentHashMap<>();
+    private final Map<String, Set<MeasurementListener>> listeners = new ConcurrentHashMap<>();
 
-    public void subscribe(String stationId, Consumer<Measurement> listener) {
+    public void subscribe(String stationId, MeasurementListener listener) {
         listeners.putIfAbsent(stationId, ConcurrentHashMap.newKeySet());
         listeners.get(stationId).add(listener);
     }
 
-    public void unsubscribe(String stationId, Consumer<Measurement> listener) {
-        Set<Consumer<Measurement>> consumers = listeners.get(stationId);
-        if (consumers != null) {
-            consumers.remove(listener);
+    public void unsubscribe(String stationId, MeasurementListener listener) {
+        Set<MeasurementListener> listenersForStation = listeners.get(stationId);
+        if (listenersForStation != null) {
+            listenersForStation.remove(listener);
         }
     }
 
     public void announce(Measurement measurement) {
-        for (Consumer<Measurement> listener : listeners.getOrDefault(measurement.stationId(), Set.of())) {
+        for (MeasurementListener listener : listeners.getOrDefault(measurement.stationId(), Set.of())) {
             try {
-                listener.accept(measurement);
+                listener.onMeasurement(measurement);
             } catch (RuntimeException e) {
                 unsubscribe(measurement.stationId(), listener);
             }
         }
+    }
+
+    public void closeAll() {
+        for (Set<MeasurementListener> set : listeners.values()) {
+            for (MeasurementListener listener : set) {
+                listener.onShutdown();
+            }
+        }
+    }
+
+    public int getSubscriptionCount() {
+        int subscriptionCount = 0;
+        for (Set<MeasurementListener> set : listeners.values()) {
+            subscriptionCount += set.size();
+        }
+        return subscriptionCount;
     }
 }

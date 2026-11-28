@@ -4,6 +4,7 @@ import com.example.floodmonitor.grpc.mapper.MeasurementMapper;
 import com.example.floodmonitor.model.Measurement;
 import com.example.floodmonitor.model.WarningLevel;
 import com.example.floodmonitor.service.MeasurementPublisher;
+import com.example.floodmonitor.service.MeasurementListener;
 import io.grpc.Status;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
@@ -11,9 +12,8 @@ import io.grpc.stub.StreamObserver;
 import java.util.Queue;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 
-public class MeasurementListener implements Consumer<Measurement> {
+public class GrpcMeasurementListener implements MeasurementListener {
     private final ServerCallStreamObserver<com.example.floodmonitor.grpc.v1.Measurement> responseObserver;
     private final WarningLevel warningLevelFilter;
     private final MeasurementPublisher measurementPublisher;
@@ -22,35 +22,45 @@ public class MeasurementListener implements Consumer<Measurement> {
     private final Queue<Measurement> queue;
     private final AtomicBoolean closed;
 
-    public MeasurementListener(StreamObserver<com.example.floodmonitor.grpc.v1.Measurement> responseObserver, WarningLevel warningLevelFilter,
+    private static final int MAX_QUEUED_MEASUREMENTS = 100;
+
+    public GrpcMeasurementListener(StreamObserver<com.example.floodmonitor.grpc.v1.Measurement> responseObserver, WarningLevel warningLevelFilter,
                                MeasurementPublisher measurementPublisher, String stationId) {
         this.responseObserver = (ServerCallStreamObserver<com.example.floodmonitor.grpc.v1.Measurement>) responseObserver;
         this.warningLevelFilter = warningLevelFilter;
         this.measurementPublisher = measurementPublisher;
         this.stationId = stationId;
 
-        queue = new ArrayBlockingQueue<>(100);
+        queue = new ArrayBlockingQueue<>(MAX_QUEUED_MEASUREMENTS);
         closed = new AtomicBoolean(false);
     }
 
     @Override
-    public void accept(Measurement measurement) {
-        if (closed.get()) { return; }
+    public void onMeasurement(Measurement measurement) {
+        if (closed.get() || (warningLevelFilter != null && measurement.warningLevel() != warningLevelFilter)) {
+            return;
+        }
 
         boolean added = queue.offer(measurement);
         if (!added) {
-            close();
+            closeTooSlow();
+            return;
         }
 
         drain();
     }
 
+    @Override
+    public synchronized void onShutdown() {
+        boolean wasOpen = markClosed();
+        if (wasOpen) responseObserver.onError(Status.UNAVAILABLE.withDescription("server is shutting down").asRuntimeException());
+    }
+
     private synchronized void drain() {
-        while (responseObserver.isReady() && !queue.isEmpty()) {
+        while (responseObserver.isReady() && !closed.get() && !queue.isEmpty()) {
             Measurement measurement = queue.poll();
-            if (measurement.warningLevel() == warningLevelFilter || warningLevelFilter == null) {
-                responseObserver.onNext(MeasurementMapper.toProto(measurement));
-            }
+
+            responseObserver.onNext(MeasurementMapper.toProto(measurement));
         }
     }
 
@@ -60,9 +70,9 @@ public class MeasurementListener implements Consumer<Measurement> {
         measurementPublisher.subscribe(stationId, this);
     }
 
-    private synchronized void close() {
-        boolean closed = markClosed();
-        if (closed) responseObserver.onError(Status.RESOURCE_EXHAUSTED.asRuntimeException());
+    private synchronized void closeTooSlow() {
+        boolean wasOpen = markClosed();
+        if (wasOpen) responseObserver.onError(Status.RESOURCE_EXHAUSTED.withDescription("client too slow, buffer of " + MAX_QUEUED_MEASUREMENTS + " measurements full").asRuntimeException());
     }
 
     private boolean markClosed() {

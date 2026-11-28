@@ -15,14 +15,12 @@ import com.example.floodmonitor.service.MeasurementPublisher;
 import com.example.floodmonitor.service.MeasurementService;
 import com.example.floodmonitor.service.StationService;
 import io.grpc.Context;
-import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.function.Consumer;
 
 @Service
 public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonitorServiceImplBase {
@@ -139,6 +137,6 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
 
         WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
-        new MeasurementListener(responseObserver, warningLevelFilter, measurementPublisher, stationId).start();
+        new GrpcMeasurementListener(responseObserver, warningLevelFilter, measurementPublisher, stationId).start();
     }
 }

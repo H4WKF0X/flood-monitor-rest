@@ -1,5 +1,6 @@
 package com.example.floodmonitor.grpc;
 
+import com.example.floodmonitor.service.MeasurementPublisher;
 import io.grpc.BindableService;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class GrpcServerLifecycle implements SmartLifecycle {
     private static final Logger logger = LoggerFactory.getLogger(GrpcServerLifecycle.class);
+    private final MeasurementPublisher measurementPublisher;
 
     private boolean running = false;
 
@@ -28,11 +30,12 @@ public class GrpcServerLifecycle implements SmartLifecycle {
     private Server server;
 
     public GrpcServerLifecycle(@Value("${grpc.server.port}") int port, ServerBuilder<?> serverBuilder,
-                               List<BindableService> serviceList,  GlobalGrpcExceptionInterceptor exceptionInterceptor) {
+                               List<BindableService> serviceList, GlobalGrpcExceptionInterceptor exceptionInterceptor, MeasurementPublisher measurementPublisher) {
         this.port = port;
         this.serverBuilder = serverBuilder;
         this.serviceList = serviceList;
         this.exceptionInterceptor = exceptionInterceptor;
+        this.measurementPublisher = measurementPublisher;
     }
     @Override
     public void start() {
@@ -49,6 +52,7 @@ public class GrpcServerLifecycle implements SmartLifecycle {
 
     @Override
     public void stop() {
+        measurementPublisher.closeAll();
         try {
             server.shutdown().awaitTermination(5L, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

@@ -224,12 +224,13 @@ async def run_subscribe(args):
 
 def error_message(e, args):
     """Returns a short message for statuses set by the framework, and the server's description otherwise."""
-    if e.code() == grpc.StatusCode.UNAVAILABLE:
+    # The server also uses UNAVAILABLE when it shuts down, with its own description.
+    if e.code() == grpc.StatusCode.UNAVAILABLE and "failed to connect" in (e.details() or ""):
         return f"server not reachable at {args.address}"
     if e.code() == grpc.StatusCode.DEADLINE_EXCEEDED:
         return f"no answer within {args.timeout} s"
     if e.code() == grpc.StatusCode.CANCELLED:
-        return "the server ended the call, for example because it was shut down"
+        return "the server ended the call"
     return e.details()
 
 
