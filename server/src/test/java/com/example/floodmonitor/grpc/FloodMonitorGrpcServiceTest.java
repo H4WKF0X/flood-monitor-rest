@@ -2,6 +2,7 @@ package com.example.floodmonitor.grpc;
 
 import com.example.floodmonitor.FixedClockConfig;
 import com.example.floodmonitor.InProcessGrpcConfig;
+import com.example.floodmonitor.grpc.mapper.CommonMapper;
 import com.example.floodmonitor.grpc.v1.*;
 import com.example.floodmonitor.repository.MeasurementRepository;
 import com.example.floodmonitor.service.MeasurementPublisher;
@@ -61,6 +62,14 @@ public class FloodMonitorGrpcServiceTest {
     }
 
     @Test
+    void listStationsWithIsActiveFalseReturnsNone() {
+        ListStationsRequest request = ListStationsRequest.newBuilder().setIsActive(false).build();
+        ListStationsResponse stations = stub.listStations(request);
+
+        assertThat(stations.getTotalCount()).isEqualTo(0);
+    }
+
+    @Test
     void getExistingStation() {
         GetStationRequest request = GetStationRequest.newBuilder().setStationId("ST-001").build();
         Station station = stub.getStation(request);
@@ -112,6 +121,69 @@ public class FloodMonitorGrpcServiceTest {
             assertThat(stream.next().getWaterLevel()).isEqualTo(150 + i);
         }
     }
+
+    @Test
+    void getLatestMeasurementReturnsNewest() {
+        Measurement m1 = measurement("ST-003", NOW, 100);
+        Measurement m2 = measurement("ST-003", NOW.minusSeconds(10), 110);
+
+        measurementRepository.saveMeasurement(m1);
+        measurementRepository.saveMeasurement(m2);
+
+        GetLatestMeasurementRequest request = GetLatestMeasurementRequest.newBuilder().setStationId("ST-003").build();
+        com.example.floodmonitor.grpc.v1.Measurement latest = stub.getLatestMeasurement(request);
+        assertThat(latest.getWaterLevel()).isEqualTo(100);
+    }
+
+    @Test
+    void periodFilteredMeasurementsReturnsCorrect() {
+        Measurement m1 = measurement("ST-001", NOW.minusSeconds(1000), 100);
+        Measurement m2 = measurement("ST-001", NOW.minusSeconds(950), 110);
+        Measurement m3 = measurement("ST-001", NOW.minusSeconds(900), 120);
+
+        measurementRepository.saveMeasurement(m1);
+        measurementRepository.saveMeasurement(m2);
+        measurementRepository.saveMeasurement(m3);
+
+        ListMeasurementsRequest request = ListMeasurementsRequest.newBuilder().setStationId("ST-001")
+                .setStartTime(CommonMapper.toProto(NOW.minusSeconds(1000)))
+                .setEndTime(CommonMapper.toProto(NOW.minusSeconds(901))).build();
+
+        ListMeasurementsResponse measurements = stub.listMeasurements(request);
+
+        assertThat(measurements.getTotalCount()).isEqualTo(2);
+
+        // newest one comes first (m2)
+        assertThat(measurements.getMeasurements(0).getWaterLevel()).isEqualTo(110);
+        assertThat(measurements.getMeasurements(1).getWaterLevel()).isEqualTo(100);
+    }
+
+    @Test
+    void fromAfterToThrowsInvalidArgument() {
+        Measurement m1 = measurement("ST-001", NOW.minusSeconds(500), 100);
+        measurementRepository.saveMeasurement(m1);
+
+        ListMeasurementsRequest request = ListMeasurementsRequest.newBuilder().setStationId("ST-001")
+                .setStartTime(CommonMapper.toProto(NOW.minusSeconds(400)))
+                .setEndTime(CommonMapper.toProto(NOW.minusSeconds(600))).build();
+
+        assertThatThrownBy(() -> stub.listMeasurements(request)).isInstanceOf(StatusRuntimeException.class)
+                .satisfies(e -> assertThat(((StatusRuntimeException) e).getStatus().getCode())
+                .isEqualTo(Status.Code.INVALID_ARGUMENT));
+    }
+
+    @Test
+    void filteredPeriodContainingNoMeasurementsReturnsEmptyList() {
+        ListMeasurementsRequest request = ListMeasurementsRequest.newBuilder().setStationId("ST-001")
+                .setStartTime(CommonMapper.toProto(NOW.minusSeconds(2000)))
+                .setEndTime(CommonMapper.toProto(NOW.minusSeconds(1500))).build();
+
+        ListMeasurementsResponse measurements = stub.listMeasurements(request);
+
+        assertThat(measurements.getTotalCount()).isEqualTo(0);
+        assertThat(measurements.getMeasurementsList()).isEmpty();
+    }
+
 
     private static Measurement measurement(String stationId, Instant timestamp, double waterLevel) {
         return new Measurement(stationId, timestamp, waterLevel, 100.0, 0.0, 15.0, 80.0,
