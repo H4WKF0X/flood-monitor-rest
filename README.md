@@ -60,6 +60,7 @@ Options before the command:
 - `--timeout`: deadline of a request in seconds, default 5
 
 `python client.py --help` shows all commands.
+[docs/client-transcript.md](docs/client-transcript.md) shows a full session.
 
 ## Configuration
 
@@ -155,5 +156,6 @@ warning level. It switches between JSON and XML and updates every 30 seconds.
 - [API requests](docs/api-requests.md)
 - [OpenAPI specification](docs/openapi.yaml)
 - [gRPC requests](docs/grpc-requests.md)
+- [Client transcript](docs/client-transcript.md)
 - [gRPC API reference](docs/grpc-api.md)
 - [Contract evolution](docs/contract-evolution.md)
