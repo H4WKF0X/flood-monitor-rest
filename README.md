@@ -1,8 +1,15 @@
 # Flood Monitor
 
-A REST API for a simulated flood early warning system. Five stations on the Donau, Salzach, Mur and Inn create a
-measurement every minute. The API provides stations, measurements, statistics and alerts in JSON or XML, and a web
-client shows them in the browser. Built with Java 17, Spring Boot 3.2 and Gradle.
+A REST and gRPC API for a simulated flood early warning system. Five stations on the Donau, Salzach, Mur and Inn
+create a measurement every minute. The REST API provides stations, measurements, statistics and alerts in JSON or XML.
+A web client shows them in the browser. The gRPC API provides stations, measurements and alerts and streams new
+measurements to a Python command-line client. Built with Java 17, Spring Boot 3.2, gRPC and Gradle.
+
+## Modules
+
+- `contract`: the `.proto` file of the gRPC API. Gradle generates the Java classes from it.
+- `server`: the Spring Boot application with the simulation, the REST API, the web client and the gRPC server.
+- `client`: the Python command-line client for the gRPC API (not part of the Gradle build).
 
 ## Getting Started
 
@@ -21,6 +28,39 @@ The web client runs on [localhost:8080](http://localhost:8080) and Swagger UI on
 the last seven days, so for a few seconds all stations show `UNKNOWN`. The tests switch the simulation off and use a
 fixed clock, so they don't depend on random values or the current time.
 
+The gRPC server runs on port 9090. For a faster demo, a shorter interval creates a measurement every two seconds:
+
+```bash
+./gradlew :server:bootRun --args='--simulation.interval=2000'
+```
+
+## Python Client
+
+You need Python 3.9 or newer. Create a virtual environment, install the dependencies and generate the stubs from the
+`.proto`. Run `generate.sh` again after every change to the `.proto`.
+
+```bash
+cd client
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+./generate.sh
+```
+
+```bash
+python client.py stations --river Donau
+python client.py latest ST-001
+python client.py measurements ST-001 --limit 5 --warning-level warning
+python client.py subscribe ST-001
+```
+
+Options before the command:
+
+- `--address`: host and port of the server, default `localhost:9090`
+- `--timeout`: deadline of a request in seconds, default 5
+
+`python client.py --help` shows all commands.
+
 ## Configuration
 
 All settings are in `server/src/main/resources/application.properties`. The file contains no secrets.
@@ -28,6 +68,7 @@ Values can be overridden at startup, for example `./gradlew :server:bootRun --ar
 
 ```properties
 server.port=8080
+grpc.server.port=9090
 
 # time between two measurements in ms, preferably keep it at 60000 or lower
 simulation.enabled=true
@@ -58,7 +99,7 @@ api.measurements.defaultLimit=20160
 api.measurements.maxLimit=20160
 ```
 
-## API
+## REST API
 
 All endpoints are under `/api/v1`. The API returns JSON by default and XML with `Accept: application/xml`.
 Other formats return `406`.
@@ -81,6 +122,14 @@ The server calculates the warning level from the water level and the thresholds 
 Errors come in the requested format with `timestamp`, `status`, `error`, `message` and `path`.
 The full documentation is in Swagger UI and [docs/openapi.yaml](docs/openapi.yaml).
 [docs/api-requests.md](docs/api-requests.md) has a curl command for every endpoint and error case.
+
+## gRPC API
+
+The service `floodmonitor.v1.FloodMonitorService` has five unary RPCs (`ListStations`, `GetStation`,
+`GetLatestMeasurement`, `ListMeasurements`, `ListAlerts`) and the server stream `SubscribeMeasurements`.
+Errors return `INVALID_ARGUMENT`, `NOT_FOUND` or `INTERNAL` with a readable message.
+[docs/grpc-api.md](docs/grpc-api.md) describes all RPCs and messages.
+[docs/grpc-requests.md](docs/grpc-requests.md) has a grpcurl command for every RPC and error case.
 
 ## Web Client
 
