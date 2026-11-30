@@ -159,3 +159,4 @@ Options before the command:
 - [Client transcript](docs/client-transcript.md)
 - [gRPC API reference](docs/grpc-api.md)
 - [Contract evolution](docs/contract-evolution.md)
+- [REST and gRPC comparison](docs/rest-vs-grpc.md)
