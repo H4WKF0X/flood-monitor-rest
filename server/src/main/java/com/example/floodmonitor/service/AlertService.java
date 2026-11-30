@@ -5,8 +5,6 @@ import com.example.floodmonitor.repository.MeasurementRepository;
 import com.example.floodmonitor.repository.StationRepository;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 
 @Service
@@ -33,16 +31,10 @@ public class AlertService {
             WarningLevel warningLevel = warningLevelService.getCurrentWarningLevel(station);
             if (!station.isActive() || lastMeasurement == null || lastMeasurement.status() == StationStatus.OFFLINE
                     || warningLevel == WarningLevel.NORMAL || warningLevel == WarningLevel.UNKNOWN || (warningLevelFilter != null && warningLevelFilter != warningLevel)) continue;
-            alertResponses.add(new Alert(station.id(), station.name(), station.river(), station.location(), lastMeasurement.timestamp(), station.normalWaterLevel(), station.warningWaterLevel(), station.criticalWaterLevel(), round2(lastMeasurement.waterLevel()), warningLevel));
+            alertResponses.add(new Alert(station.id(), station.name(), station.river(), station.location(), lastMeasurement.timestamp(), station.normalWaterLevel(), station.warningWaterLevel(), station.criticalWaterLevel(), lastMeasurement.waterLevel(), warningLevel));
         }
 
         alertResponses.sort(ALERT_COMPARATOR);
         return alertResponses.stream().filter(a -> riverFilter == null || a.river().equalsIgnoreCase(riverFilter)).toList();
-    }
-
-
-
-    private static double round2(double value) {
-        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).doubleValue();
     }
 }

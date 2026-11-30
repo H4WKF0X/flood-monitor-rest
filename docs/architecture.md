@@ -130,6 +130,23 @@ The DTOs add or change some values:
 - **List responses:** a list of a Response together with `totalCount`. The wrapper is necessary for XML, which needs one root element.
 - **ApiError:** the error format for all failed requests.
 
+## gRPC Mapping
+
+The mappers in `grpc.mapper` convert between the model classes and the proto messages. They are static classes without
+state.
+
+- **Enums:** every proto enum value has the enum name as prefix, like `WARNING_LEVEL_CRITICAL`. The value 0 is
+  `_UNSPECIFIED` and means "not set". The server rejects `UNSPECIFIED` and unknown values (`UNRECOGNIZED` in Java)
+  with `INVALID_ARGUMENT`.
+- **Timestamps:** a `google.protobuf.Timestamp` becomes an `Instant` and back, with seconds and nanoseconds.
+- **Optional filters:** the server only uses `limit`, `is_active` and `warning_level` if they are set (`hasX()`).
+  `start_time` and `end_time` are messages, so they can be "not set" without `optional`. An empty `river` means no
+  filter.
+- **Station name:** a `Measurement` in the model has no station name. The gRPC service looks up the station and gives
+  the name to the mapper.
+- **Class names:** the model and the generated classes both have classes like `Measurement` and `Station`. The model
+  classes are imported, and the proto classes are written with their full package name.
+
 ## Storage
 
 - **StationRepository:** a map from id to station, sorted by id.
