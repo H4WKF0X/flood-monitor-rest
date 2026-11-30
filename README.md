@@ -152,6 +152,7 @@ Options before the command:
 - [Architecture and data model](docs/architecture.md)
 - [Simulation](docs/simulation.md)
 - [Fragestellungen](docs/fragestellungen.md)
+- [Questions (gRPC)](docs/grpc-questions.md)
 - [Cheatsheet and reflection](docs/cheatsheet.md)
 - [API requests](docs/api-requests.md)
 - [OpenAPI specification](docs/openapi.yaml)
