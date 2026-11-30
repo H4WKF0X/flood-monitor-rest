@@ -165,6 +165,31 @@ Both use concurrent collections, because the simulation writes on its own thread
 
 The scheduler is not created during tests (`simulation.enabled=false`)
 
+## Deadlines and Cancellation
+
+The client sets a deadline for every call. When the deadline passes or the client cancels the call, gRPC ends the call
+with `DEADLINE_EXCEEDED` or `CANCELLED`. The server code doesn't create these statuses. `ListMeasurements` checks
+`Context.current().isCancelled()` at the start and before it converts the result, so it doesn't continue work that
+nobody receives. The other RPCs are short and don't check.
+
+## Subscriptions
+
+Every subscription has its own `GrpcMeasurementListener`. It registers at `MeasurementPublisher` for one station.
+
+- **Sending:** the listener puts every new measurement that matches its filter into a queue. It sends from the queue
+  while the client can take more (`isReady()`). When the client is ready again, gRPC calls the ready handler, which
+  sends the rest of the queue.
+- **Slow clients:** the queue holds 100 measurements. When it is full, the server ends the subscription with
+  `RESOURCE_EXHAUSTED`. A slow client can't fill the memory of the server, and the simulation never waits for a client.
+  The client can subscribe again.
+- **End:** a subscription ends exactly once (`AtomicBoolean`). When the client cancels or its deadline passes, the
+  cancel handler removes the listener from the publisher. At shutdown, `GrpcServerLifecycle` ends all subscriptions
+  with `UNAVAILABLE` before it stops the server.
+- **Threads:** the simulation thread and the gRPC threads use the same listener. Sending and closing are
+  `synchronized`, because a `StreamObserver` is not thread-safe.
+- **Inactive stations:** an inactive or offline station creates no measurements. Its subscription stays open without
+  messages.
+
 ## Error Handling
 
 The services throw custom exceptions, for example `StationNotFoundException` or `InvalidRequestException`.

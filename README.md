@@ -99,6 +99,20 @@ api.measurements.defaultLimit=20160
 api.measurements.maxLimit=20160
 ```
 
+## Warning Levels and Alerts
+
+The server calculates the warning level from the water level and the thresholds of the station:
+
+- **NORMAL:** below `warningWaterLevel`
+- **WARNING:** from `warningWaterLevel`
+- **CRITICAL:** from `criticalWaterLevel`
+- **UNKNOWN:** the station is inactive or has no measurement from the last three intervals (three minutes with the
+  default interval)
+
+An alert is an active station whose latest measurement has the warning level WARNING or CRITICAL. Stations with
+UNKNOWN produce no alert, because their current water level is not known. Alerts are sorted by warning level,
+CRITICAL first, and then by station ID.
+
 ## REST API
 
 All endpoints are under `/api/v1`. The API returns JSON by default and XML with `Accept: application/xml`.
@@ -111,13 +125,6 @@ Other formats return `406`.
 - `GET /stations/{id}/measurements`: filters `from`, `to`, `limit`, `warningLevel`
 - `GET /stations/{id}/statistics`: filters `from`, `to`
 - `GET /alerts`: filters `river`, `warningLevel`
-
-The server calculates the warning level from the water level and the thresholds of the station:
-
-- **NORMAL:** below `warningWaterLevel`
-- **WARNING:** from `warningWaterLevel`
-- **CRITICAL:** from `criticalWaterLevel`
-- **UNKNOWN:** the station is inactive or has no measurement from the last three intervals
 
 Errors come in the requested format with `timestamp`, `status`, `error`, `message` and `path`.
 The full documentation is in Swagger UI and [docs/openapi.yaml](docs/openapi.yaml).
