@@ -17,7 +17,7 @@ public class GrpcMapperTest {
     @Test
     void measurementRoundtripKeepsTimestamp() {
         Measurement m1 = new Measurement("1", now, 1.0, 1.0, 1.0, 1.0, 1.0, StationStatus.ONLINE, WarningLevel.NORMAL);
-        Measurement m2 = MeasurementMapper.toDomain(MeasurementMapper.toProto(m1));
+        Measurement m2 = MeasurementMapper.toDomain(MeasurementMapper.toProto(m1, "Test_Station"));
 
         assertThat(m1.timestamp().getEpochSecond()).isEqualTo(m2.timestamp().getEpochSecond());
         assertThat(m1.timestamp().getNano()).isEqualTo(m2.timestamp().getNano());
@@ -26,7 +26,7 @@ public class GrpcMapperTest {
     @Test
     void domainMeasurementToProtoKeepsTimestamp() {
         Measurement m1 = new Measurement("1", now, 1.0, 1.0, 1.0, 1.0, 1.0, StationStatus.ONLINE, WarningLevel.NORMAL);
-        com.example.floodmonitor.grpc.v1.Measurement m2 = MeasurementMapper.toProto(m1);
+        com.example.floodmonitor.grpc.v1.Measurement m2 = MeasurementMapper.toProto(m1, "Test_Station");
 
         assertThat(m1.timestamp().getEpochSecond()).isEqualTo(m2.getTimestamp().getSeconds());
         assertThat(m1.timestamp().getNano()).isEqualTo(m2.getTimestamp().getNanos());
@@ -35,7 +35,7 @@ public class GrpcMapperTest {
     @Test
     void measurementRoundtripKeepsEnums() {
         Measurement m1 = new Measurement("1", now, 1.0, 1.0, 1.0, 1.0, 1.0, StationStatus.ONLINE, WarningLevel.NORMAL);
-        Measurement m2 = MeasurementMapper.toDomain(MeasurementMapper.toProto(m1));
+        Measurement m2 = MeasurementMapper.toDomain(MeasurementMapper.toProto(m1, "Test_Station"));
 
         assertThat(m2.status()).isEqualTo(StationStatus.ONLINE);
         assertThat(m2.warningLevel()).isEqualTo(WarningLevel.NORMAL);
@@ -44,7 +44,7 @@ public class GrpcMapperTest {
     @Test
     void domainMeasurementToProtoKeepsEnums() {
         Measurement m1 = new Measurement("1", now, 1.0, 1.0, 1.0, 1.0, 1.0, StationStatus.ONLINE, WarningLevel.NORMAL);
-        com.example.floodmonitor.grpc.v1.Measurement m2 = MeasurementMapper.toProto(m1);
+        com.example.floodmonitor.grpc.v1.Measurement m2 = MeasurementMapper.toProto(m1, "Test_Station");
 
         assertThat(m2.getStationStatus()).isEqualTo(com.example.floodmonitor.grpc.v1.StationStatus.STATION_STATUS_ONLINE);
         assertThat(m2.getWarningLevel()).isEqualTo(com.example.floodmonitor.grpc.v1.WarningLevel.WARNING_LEVEL_NORMAL);

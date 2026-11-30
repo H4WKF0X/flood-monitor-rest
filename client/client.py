@@ -100,7 +100,7 @@ def format_measurement(m):
     """Formats a measurement as one line with all its main values."""
     status = fmt_enum(pb2.StationStatus, m.station_status, "STATION_STATUS_")
     warning = fmt_enum(pb2.WarningLevel, m.warning_level, "WARNING_LEVEL_")
-    return (f"{m.station_id}  {fmt_time(m.timestamp)}  "
+    return (f"{m.station_id} ({m.station_name})  {fmt_time(m.timestamp)}  "
             f"level={m.water_level:.1f} cm  discharge={m.flow_rate:.1f} m³/s  "
             f"rain={m.rainfall:.1f} mm/h  battery={m.battery_level:.0f}%  "
             f"status={status}  warning={warning}")

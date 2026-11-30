@@ -57,9 +57,10 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
 
         MeasurementsWithTotalCount measurements = measurementService.getMeasurements(stationId, startTime, endTime, limit, warningLevelFilter);
+        String stationName = stationService.getStationById(stationId).station().name();
 
         if (Context.current().isCancelled()) return;
-        List<com.example.floodmonitor.grpc.v1.Measurement> grpcMeasurements = measurements.measurement().stream().map(MeasurementMapper::toProto).toList();
+        List<com.example.floodmonitor.grpc.v1.Measurement> grpcMeasurements = measurements.measurement().stream().map(m -> MeasurementMapper.toProto(m, stationName)).toList();
 
         responseObserver.onNext(ListMeasurementsResponse.newBuilder().addAllMeasurements(grpcMeasurements).setTotalCount(measurements.totalCount()).build());
         responseObserver.onCompleted();
@@ -74,7 +75,9 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         }
 
         Measurement measurement = measurementService.getLatestMeasurement(stationId);
-        com.example.floodmonitor.grpc.v1.Measurement grpcMeasurement = MeasurementMapper.toProto(measurement);
+        String stationName = stationService.getStationById(stationId).station().name();
+
+        com.example.floodmonitor.grpc.v1.Measurement grpcMeasurement = MeasurementMapper.toProto(measurement, stationName);
 
         responseObserver.onNext(grpcMeasurement);
         responseObserver.onCompleted();
@@ -136,7 +139,8 @@ public class FloodMonitorGrpcService extends FloodMonitorServiceGrpc.FloodMonito
         stationService.getStationById(stationId);
 
         WarningLevel warningLevelFilter = request.hasWarningLevel() ? CommonMapper.toDomain(request.getWarningLevel()) : null;
+        String stationName = stationService.getStationById(stationId).station().name();
 
-        new GrpcMeasurementListener(responseObserver, warningLevelFilter, measurementPublisher, stationId).start();
+        new GrpcMeasurementListener(responseObserver, warningLevelFilter, measurementPublisher, stationId, stationName).start();
     }
 }

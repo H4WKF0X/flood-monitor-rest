@@ -18,6 +18,7 @@ public class GrpcMeasurementListener implements MeasurementListener {
     private final WarningLevel warningLevelFilter;
     private final MeasurementPublisher measurementPublisher;
     private final String stationId;
+    private final String stationName;
 
     private final Queue<Measurement> queue;
     private final AtomicBoolean closed;
@@ -25,11 +26,12 @@ public class GrpcMeasurementListener implements MeasurementListener {
     private static final int MAX_QUEUED_MEASUREMENTS = 100;
 
     public GrpcMeasurementListener(StreamObserver<com.example.floodmonitor.grpc.v1.Measurement> responseObserver, WarningLevel warningLevelFilter,
-                               MeasurementPublisher measurementPublisher, String stationId) {
+                               MeasurementPublisher measurementPublisher, String stationId, String stationName) {
         this.responseObserver = (ServerCallStreamObserver<com.example.floodmonitor.grpc.v1.Measurement>) responseObserver;
         this.warningLevelFilter = warningLevelFilter;
         this.measurementPublisher = measurementPublisher;
         this.stationId = stationId;
+        this.stationName = stationName;
 
         queue = new ArrayBlockingQueue<>(MAX_QUEUED_MEASUREMENTS);
         closed = new AtomicBoolean(false);
@@ -60,7 +62,7 @@ public class GrpcMeasurementListener implements MeasurementListener {
         while (responseObserver.isReady() && !closed.get() && !queue.isEmpty()) {
             Measurement measurement = queue.poll();
 
-            responseObserver.onNext(MeasurementMapper.toProto(measurement));
+            responseObserver.onNext(MeasurementMapper.toProto(measurement, stationName));
         }
     }
 

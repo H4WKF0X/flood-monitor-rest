@@ -91,6 +91,9 @@ message Measurement {
 
   // Warning level of this measurement, calculated from its water level.
   WarningLevel warning_level = 9;
+
+  // Name of the station, like `Station Vienna`.
+  string station_name = 10;
 }
 
 // Request for ListStations.

@@ -7,13 +7,14 @@ import com.example.floodmonitor.model.StationStatus;
 public class MeasurementMapper {
     private MeasurementMapper() {}
 
-    public static com.example.floodmonitor.grpc.v1.Measurement toProto(Measurement m) {
+    public static com.example.floodmonitor.grpc.v1.Measurement toProto(Measurement m, String stationName) {
         return com.example.floodmonitor.grpc.v1.Measurement.newBuilder()
                 .setStationId(m.stationId()).setTimestamp(CommonMapper.toProto(m.timestamp()))
                 .setWaterLevel(m.waterLevel()).setFlowRate(m.flowRate())
                 .setRainfall(m.rainfall()).setTemperature(m.temperature())
                 .setBatteryLevel(m.batteryLevel()).setStationStatus(toProto(m.status()))
-                .setWarningLevel(CommonMapper.toProto(m.warningLevel())).build();
+                .setWarningLevel(CommonMapper.toProto(m.warningLevel()))
+                .setStationName(stationName).build();
     }
 
     public static Measurement toDomain(com.example.floodmonitor.grpc.v1.Measurement m) {
