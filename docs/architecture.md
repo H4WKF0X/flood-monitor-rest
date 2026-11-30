@@ -109,6 +109,24 @@ Units:
 - **batteryLevel:** %
 - **timestamp:** `Instant`, ISO-8601 in UTC, truncated to seconds
 
+## Storage
+
+- **StationRepository:** a map from id to station, sorted by id.
+- **MeasurementRepository:** one set per station, sorted newest first. It keeps only the last
+  `simulation.historyWindow` (7 days, which is 10,080 measurements at a 60 s interval). Older measurements are removed.
+
+Both use concurrent collections, because the simulation writes on its own thread while requests read.
+
+## Startup
+
+1. `StationSeeder` creates five stations on four rivers.
+2. `SimulationScheduler` runs the prefill. It simulates for `simulation.prefillWarmUp` and
+   for `simulation.prefillHistory` up to the current time. The warm-up lets the rivers settle,
+   and the repository removes it again because it is older than the history window.
+3. After the prefill a new measurement is created every `simulation.interval`.
+
+The scheduler is not created during tests (`simulation.enabled=false`)
+
 ## Service Results and DTOs
 
 The services return model classes. Three of them only exist to carry results:
@@ -147,23 +165,15 @@ state.
 - **Class names:** the model and the generated classes both have classes like `Measurement` and `Station`. The model
   classes are imported, and the proto classes are written with their full package name.
 
-## Storage
+## Error Handling
 
-- **StationRepository:** a map from id to station, sorted by id.
-- **MeasurementRepository:** one set per station, sorted newest first. It keeps only the last
-  `simulation.historyWindow` (7 days, which is 10,080 measurements at a 60 s interval). Older measurements are removed.
+The services throw custom exceptions, for example `StationNotFoundException` or `InvalidRequestException`.
+`GlobalExceptionHandler` converts them and the Spring errors (wrong parameter type, unsupported format,
+malformed body) into an `ApiError` with the matching status code. Unexpected errors return 500 without a stack trace.
 
-Both use concurrent collections, because the simulation writes on its own thread while requests read.
-
-## Startup
-
-1. `StationSeeder` creates five stations on four rivers.
-2. `SimulationScheduler` runs the prefill. It simulates for `simulation.prefillWarmUp` and
-   for `simulation.prefillHistory` up to the current time. The warm-up lets the rivers settle,
-   and the repository removes it again because it is older than the history window.
-3. After the prefill a new measurement is created every `simulation.interval`.
-
-The scheduler is not created during tests (`simulation.enabled=false`)
+In the gRPC API, `GlobalGrpcExceptionInterceptor` does the same job. `InvalidRequestException` becomes
+`INVALID_ARGUMENT`. `StationNotFoundException` and `NoMeasurementForStationException` become `NOT_FOUND`.
+All other errors become `INTERNAL` with a general message. The server logs them with the stack trace.
 
 ## Deadlines and Cancellation
 
@@ -189,13 +199,3 @@ Every subscription has its own `GrpcMeasurementListener`. It registers at `Measu
   `synchronized`, because a `StreamObserver` is not thread-safe.
 - **Inactive stations:** an inactive or offline station creates no measurements. Its subscription stays open without
   messages.
-
-## Error Handling
-
-The services throw custom exceptions, for example `StationNotFoundException` or `InvalidRequestException`.
-`GlobalExceptionHandler` converts them and the Spring errors (wrong parameter type, unsupported format,
-malformed body) into an `ApiError` with the matching status code. Unexpected errors return 500 without a stack trace.
-
-In the gRPC API, `GlobalGrpcExceptionInterceptor` does the same job. `InvalidRequestException` becomes
-`INVALID_ARGUMENT`. `StationNotFoundException` and `NoMeasurementForStationException` become `NOT_FOUND`.
-All other errors become `INTERNAL` with a general message. The server logs them with the stack trace.
