@@ -6,6 +6,7 @@ import "google/protobuf/timestamp.proto";
 option java_multiple_files = true;
 option java_package = "com.example.floodmonitor.grpc.v1";
 
+// Provides stations, measurements and alerts of the flood monitor. Also streams new measurements.
 service FloodMonitorService {
   // Lists the measurements of a station, optionally filtered by `start_time`, `end_time` and
   // `warning_level`. Results are ordered by timestamp, newest first. `limit` keeps the first N results.

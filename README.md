@@ -98,4 +98,6 @@ warning level. It switches between JSON and XML and updates every 30 seconds.
 - [Cheatsheet and reflection](docs/cheatsheet.md)
 - [API requests](docs/api-requests.md)
 - [OpenAPI specification](docs/openapi.yaml)
+- [gRPC requests](docs/grpc-requests.md)
+- [gRPC API reference](docs/grpc-api.md)
 - [Contract evolution](docs/contract-evolution.md)
