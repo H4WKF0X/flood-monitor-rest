@@ -1,36 +1,49 @@
 # Architecture
 
 The application is one Spring Boot process. It simulates the stations, stores the measurements and provides
-the REST API and the web client. All data is kept in memory, so a restart deletes it.
+the REST API, the web client and the gRPC API. All data is kept in memory, so a restart deletes it.
+The `.proto` of the gRPC API is in its own Gradle module `contract`. The Python client is not part of the build.
 
 ## Overview
 
 ```mermaid
 flowchart LR
     Client["Web client (static/)"] -->|HTTP, JSON or XML| Controller
-    Controller --> Service
-    Service --> Repository
+    Python["Python client"] -->|gRPC, protobuf| Interceptor[GlobalGrpcExceptionInterceptor]
     Scheduler[SimulationScheduler] --> Simulation[SimulationService]
+    Controller --> Service
+    Controller -.->|exceptions| Handler[GlobalExceptionHandler]
+    Interceptor --> GrpcService[FloodMonitorGrpcService]
+    GrpcService --> Service
+    GrpcService -->|subscribe| Listener[GrpcMeasurementListener]
+    Service --> Repository
     Simulation --> Hydrodynamics[hydrodynamics]
     Simulation --> Repository
-    Controller -.->|exceptions| Handler[GlobalExceptionHandler]
+    Scheduler --> Publisher[MeasurementPublisher]
+    Publisher -->|new measurements| Listener
 ```
 
-A request goes from the controller to a service and from the service to a repository.
-The simulation does not use the API. It writes the measurements directly into the repository.
+A REST request goes from the controller to a service and from the service to a repository.
+A gRPC call goes through the interceptor to `FloodMonitorGrpcService`, which uses the same services.
+The simulation does not use either API. It writes the measurements directly into the repository.
+After every tick, the scheduler passes the new measurements to `MeasurementPublisher`.
+The publisher gives them to the `GrpcMeasurementListener` of every open subscription.
+The listener streams them to its client.
 
 ## Packages
 
 | Package | Content |
 |---|---|
-| `model` | `Station`, `Location`, `Measurement` and the enums `WarningLevel` and `StationStatus` |
+| `model` | `Station`, `Location`, `Measurement`, `Alert`, `StationWithWarningLevel`, `MeasurementsWithTotalCount` and the enums `WarningLevel` and `StationStatus` |
 | `repository` | `StationRepository` and `MeasurementRepository`, in-memory storage |
-| `service` | Business logic: stations, measurements, statistics, alerts, warning levels and the simulation |
+| `service` | Business logic: stations, measurements, statistics, alerts, warning levels, the simulation and `MeasurementPublisher` |
 | `hydrodynamics` | Rain and water level models used by the simulation |
-| `controller` | `StationController`, `MeasurementController`, `AlertController` |
+| `controller` | `StationController`, `MeasurementController`, `AlertController` and `RestMapper` |
+| `grpc` | `FloodMonitorGrpcService`, `GrpcServerLifecycle`, `GlobalGrpcExceptionInterceptor`, `GrpcMeasurementListener` |
+| `grpc.mapper` | Static mappers between the model classes and the proto messages |
 | `dto` | Response classes the API returns, and `ApiError` |
 | `exception` | Custom exceptions and `GlobalExceptionHandler` |
-| `config` | Beans (`Clock`, `Random`, XML converter), OpenAPI info and `StationSeeder` |
+| `config` | Beans (`Clock`, `Random`, XML converter, gRPC server builder, reflection), OpenAPI info and `StationSeeder` |
 | `server/src/main/resources/static` | Web client: `index.html`, `css/style.css`, `js/app.js` |
 
 ## Data Model
@@ -96,9 +109,18 @@ Units:
 - **batteryLevel:** %
 - **timestamp:** `Instant`, ISO-8601 in UTC, truncated to seconds
 
-## DTOs
+## Service Results and DTOs
 
-Except for `POST /stations`, which takes and returns a `Station`, the API doesn't return the model classes directly.
+The services return model classes. Three of them only exist to carry results:
+
+- **StationWithWarningLevel:** a station together with its current warning level.
+- **MeasurementsWithTotalCount:** the measurements after the limit, and the number of matches before the limit.
+- **Alert:** station data together with the latest water level and warning level.
+
+`RestMapper` turns them into the DTOs of the REST API. The mappers in `grpc.mapper` turn them into proto messages.
+The REST API rounds the measured values to two decimals. The gRPC API sends the exact values.
+
+Except for `POST /stations`, which takes and returns a `Station`, the REST API doesn't return the model classes directly.
 The DTOs add or change some values:
 
 - **StationResponse:** the station plus `currentWarningLevel`, calculated from the latest measurement.
@@ -131,3 +153,7 @@ The scheduler is not created during tests (`simulation.enabled=false`)
 The services throw custom exceptions, for example `StationNotFoundException` or `InvalidRequestException`.
 `GlobalExceptionHandler` converts them and the Spring errors (wrong parameter type, unsupported format,
 malformed body) into an `ApiError` with the matching status code. Unexpected errors return 500 without a stack trace.
+
+In the gRPC API, `GlobalGrpcExceptionInterceptor` does the same job. `InvalidRequestException` becomes
+`INVALID_ARGUMENT`. `StationNotFoundException` and `NoMeasurementForStationException` become `NOT_FOUND`.
+All other errors become `INTERNAL` with a general message. The server logs them with the stack trace.
