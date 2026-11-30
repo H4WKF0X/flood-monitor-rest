@@ -154,6 +154,7 @@ Options before the command:
 - [Fragestellungen](docs/fragestellungen.md)
 - [Questions (gRPC)](docs/grpc-questions.md)
 - [Cheatsheet and reflection](docs/cheatsheet.md)
+- [Cheatsheet and reflection (gRPC)](docs/grpc-cheatsheet.md)
 - [API requests](docs/api-requests.md)
 - [OpenAPI specification](docs/openapi.yaml)
 - [gRPC requests](docs/grpc-requests.md)
